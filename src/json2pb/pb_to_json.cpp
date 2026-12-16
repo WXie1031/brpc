@@ -26,6 +26,7 @@
 #include <gflags/gflags.h>
 #include "json2pb/zero_copy_stream_writer.h"
 #include "json2pb/encode_decode.h"
+#include "json2pb/extension_fields.h"
 #include "json2pb/protobuf_map.h"
 #include "json2pb/rapidjson.h"
 #include "json2pb/pb_to_json.h"
@@ -129,26 +130,10 @@ bool PbToJsonConverter::Convert(const google::protobuf::Message& message, Handle
     const google::protobuf::Reflection* reflection = message.GetReflection();
     const google::protobuf::Descriptor* descriptor = message.GetDescriptor();
 
-    int ext_range_count = descriptor->extension_range_count();
     int field_count = descriptor->field_count();
     std::vector<const google::protobuf::FieldDescriptor*> fields;
     fields.reserve(64);
-    for (int i = 0; i < ext_range_count; ++i) {
-        const google::protobuf::Descriptor::ExtensionRange*
-            ext_range = descriptor->extension_range(i);
-#if GOOGLE_PROTOBUF_VERSION < 4024000
-        for (int tag_number = ext_range->start; tag_number < ext_range->end; ++tag_number)
-#else
-        for (int tag_number = ext_range->start_number(); tag_number < ext_range->end_number(); ++tag_number)
-#endif
-        {
-            const google::protobuf::FieldDescriptor* field =
-                    reflection->FindKnownExtensionByNumber(tag_number);
-            if (field) {
-                fields.push_back(field);
-            }
-        }
-    }
+    AppendExtensionFields(descriptor, &fields);
     std::vector<const google::protobuf::FieldDescriptor*> map_fields;
     for (int i = 0; i < field_count; ++i) {
         const google::protobuf::FieldDescriptor* field = descriptor->field(i);

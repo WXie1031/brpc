@@ -34,6 +34,7 @@
 #include "json2pb/json_to_pb.h"
 #include "json2pb/zero_copy_stream_reader.h"       // ZeroCopyStreamReader
 #include "json2pb/encode_decode.h"
+#include "json2pb/extension_fields.h"
 #include "json2pb/protobuf_map.h"
 #include "json2pb/rapidjson.h"
 #include "json2pb/protobuf_type_resolver.h"
@@ -548,26 +549,9 @@ bool JsonValueToProtoMessage(const BUTIL_RAPIDJSON_NAMESPACE::Value& json_value,
         return false;
     }
 
-    const google::protobuf::Reflection* reflection = message->GetReflection();
-    
     std::vector<const google::protobuf::FieldDescriptor*> fields;
     fields.reserve(64);
-    for (int i = 0; i < descriptor->extension_range_count(); ++i) {
-        const google::protobuf::Descriptor::ExtensionRange*
-            ext_range = descriptor->extension_range(i);
-#if GOOGLE_PROTOBUF_VERSION < 4024000
-        for (int tag_number = ext_range->start; tag_number < ext_range->end; ++tag_number)
-#else
-        for (int tag_number = ext_range->start_number(); tag_number < ext_range->end_number(); ++tag_number)
-#endif
-        {
-            const google::protobuf::FieldDescriptor* field =
-                reflection->FindKnownExtensionByNumber(tag_number);
-            if (field) {
-                fields.push_back(field);
-            }
-        }
-    }
+    AppendExtensionFields(descriptor, &fields);
     for (int i = 0; i < descriptor->field_count(); ++i) {
         fields.push_back(descriptor->field(i));
     }
